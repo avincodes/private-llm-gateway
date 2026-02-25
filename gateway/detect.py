@@ -1,7 +1,8 @@
-"""Detection layer — first pass.
+"""Detection layer.
 
-Just regexes for EMAIL and PHONE for now. Will grow into a proper
-cascade later.
+Regex-based detection for EMAIL, PHONE, SSN, CREDIT_CARD, and a crude
+PERSON heuristic. Credit cards are validated with Luhn to cut down on
+false positives from random 16-digit numbers.
 """
 
 from __future__ import annotations
@@ -25,19 +26,42 @@ _PATTERNS: dict[str, re.Pattern[str]] = {
     "PHONE": re.compile(
         r"(?:(?<!\d)(?:\+?\d{1,2}[\s\-])?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{4}(?!\d))"
     ),
+    "SSN": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
+    "CREDIT_CARD": re.compile(r"\b(?:\d[ \-]?){13,19}\b"),
+    # Two capitalised words in a row. Crude but good enough as a fallback.
+    "PERSON": re.compile(r"\b[A-Z][a-z]+ [A-Z][a-z]+\b"),
 }
+
+
+def _luhn_ok(digits: str) -> bool:
+    d = [int(c) for c in digits if c.isdigit()]
+    if len(d) < 13:
+        return False
+    checksum = 0
+    parity = len(d) % 2
+    for i, n in enumerate(d):
+        if i % 2 == parity:
+            n *= 2
+            if n > 9:
+                n -= 9
+        checksum += n
+    return checksum % 10 == 0
 
 
 def detect(text: str) -> List[Entity]:
     hits: List[Entity] = []
     for label, pattern in _PATTERNS.items():
         for m in pattern.finditer(text):
+            span = m.group(0)
+            if label == "CREDIT_CARD" and not _luhn_ok(span):
+                continue
             hits.append(
                 Entity(
                     start=m.start(),
                     end=m.end(),
                     label=label,
-                    text=m.group(0),
+                    text=span,
+                    score=0.85,
                 )
             )
     return hits
