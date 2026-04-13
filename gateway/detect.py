@@ -71,7 +71,7 @@ _FALLBACK_PATTERNS: dict[str, re.Pattern[str]] = {
     # greedy — in a privacy tool, false positives are cheap (a capitalised
     # place name becomes a placeholder) but false negatives leak PII.
     # If you care about precision, install presidio + spaCy.
-    "PERSON": re.compile(r"\b[A-Z][a-z]{2,} [A-Z][a-z]{2,}\b"),
+    "PERSON": re.compile(r"\b[A-Z][a-z]+ [A-Z][a-z]+\b"),
 }
 
 
